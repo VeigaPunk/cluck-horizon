@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="night">#03110F</color>
+    <color name="night_low">#0F3B33</color>
+</resources>
