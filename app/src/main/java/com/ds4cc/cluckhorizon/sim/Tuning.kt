@@ -15,7 +15,7 @@ object Tuning {
     // Relative drag: the ship chases a target the finger pushes around, up to a fair top speed.
     const val DRAG_GAIN = 1.3f
     const val DRAG_RESPONSE = 26f
-    const val DRAG_MAX_SPEED = 640f
+    const val DRAG_MAX_SPEED = 900f
 
     const val SHIP_RADIUS = 12f
     const val SHIP_HOME_Y = STAGE_H - 70f

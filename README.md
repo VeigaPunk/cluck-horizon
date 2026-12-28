@@ -9,6 +9,16 @@ sectors of badly behaved poultry between you and the address on the label.
 - Android 7.0 (API 24) or newer, landscape, phones and tablets
 - Offline. No ads, no accounts, no tracking. The only permission is vibration.
 
+**Download:** the signed APK is on the [latest release](https://github.com/VeigaPunk/cluck-horizon/releases/latest).
+Open it on your phone and allow installing from that source when Android asks.
+
+![Title screen](docs/title.jpg)
+
+| | |
+|---|---|
+| ![Storm Front](docs/sector-storm-front.jpg) | ![Rooster Regent](docs/commander-rooster-regent.jpg) |
+| ![Convoy Queen](docs/commander-convoy-queen.jpg) | ![Choose a route](docs/sectors.jpg) |
+
 ## Controls
 
 | | Move | Fire | Missile | Pause |

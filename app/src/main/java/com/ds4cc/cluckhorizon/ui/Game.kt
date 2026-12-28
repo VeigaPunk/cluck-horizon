@@ -63,6 +63,10 @@ class Game(
 
     private var accumulator = 0f
 
+    /** Brief slow motion after a hard hit, in real seconds left; never used with Less Motion. */
+    private var slowT = 0f
+    private var slowScale = 1f
+
     /** Animation clock of the playfield; stops while paused. */
     private var flightT = 0f
     private var menuT = 0f
@@ -190,6 +194,7 @@ class Game(
         sim = next
         fx.clear()
         accumulator = 0f
+        slowT = 0f
         flightT = 0f
         if (vp.stageW != next.stageW) rebuild() else ensureBackdrop()
         hud.onEncounter(next)
@@ -299,7 +304,10 @@ class Game(
         }
         flightT += dt
         steer(s)
-        accumulator += dt
+        accumulator += if (slowT > 0f) {
+            slowT -= dt
+            dt * slowScale
+        } else dt
         while (accumulator >= Tuning.DT && s.mode != SimMode.CLEAR && s.mode != SimMode.WIN && s.mode != SimMode.GAME_OVER) {
             s.step()
             accumulator -= Tuning.DT
@@ -352,7 +360,9 @@ class Game(
         back.draw(c, field.shiftFor(s))
         c.save()
         c.translate(dx, dy)
-        field.draw(c, s, flightT)
+        // Draw the sliver of time the fixed-step simulation has not consumed yet.
+        val lead = if (screen == Screen.PLAY && !s.paused) accumulator.coerceIn(0f, Tuning.DT) else 0f
+        field.draw(c, s, flightT, lead)
         fx.draw(c, kit.sprites)
         fx.drawPopups(c, kit.type)
         c.restore()
@@ -410,16 +420,26 @@ class Game(
             EventType.CRATE -> hud.toast(if (value > Tuning.PICKUP_SCORE) "OVERSTOCKED" else Content.weapons[detail], Ink.TEAL_LIGHT)
             EventType.RATIONS -> hud.toast("RATIONS · MISSILE +1", Ink.ORANGE)
             EventType.EXTRA_LIFE -> hud.toast("EXTRA LIFE", Ink.GOLD)
-            EventType.DEATH -> haptics.buzz(130, 210)
+            EventType.DEATH -> {
+                haptics.buzz(130, 210)
+                slow(0.32f, 0.3f)
+            }
             EventType.MISSILE_BLAST -> haptics.buzz(28, 110)
             EventType.BOSS_ENRAGE -> haptics.buzz(60, 140)
             EventType.BOSS_DOWN -> {
                 haptics.buzz(320, 255)
+                slow(0.7f, 0.35f)
                 hud.toast("COMMANDER DOWN · SHIP REPAIRED", Ink.GOLD)
                 audio?.playMusic(null)
             }
             else -> Unit
         }
+    }
+
+    private fun slow(seconds: Float, scale: Float) {
+        if (store.settings.reducedMotion) return
+        slowT = seconds
+        slowScale = scale
     }
 
     private fun sound(type: EventType, value: Int, detail: Int, pan: Float) {

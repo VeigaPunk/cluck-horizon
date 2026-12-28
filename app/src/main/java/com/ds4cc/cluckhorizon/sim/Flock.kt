@@ -155,6 +155,12 @@ internal class Flock(private val sim: GameSim) {
             b.phase = sim.rng.range(0f, TWO_PI)
             b.param = sim.rng.below(3).toFloat()
             b.vy = sim.rng.range(105f, 165f)
+            // Later belts are not a straight fall: a steady crosswind, then debris from both sides.
+            b.offX = when (sim.sector) {
+                in 0..2 -> 0f
+                in 3..5 -> BELT_WIND
+                else -> if (i % 2 == 0) BELT_WIND * 1.2f else -BELT_WIND * 1.2f
+            }
             b.x = px
             b.y = -60f - i * 82f * (Tuning.MIN_STAGE_W / sim.stageW)
             b.entry = 1f
@@ -210,8 +216,9 @@ internal class Flock(private val sim: GameSim) {
     }
 
     private fun stepFormation(b: Bird, w: WaveDef, t: Float, dt: Float) {
-        val speed = Content.enemies[b.type].speed
-        val m = t * speed
+        // Types are assigned per row, so a row shares one clock. Single-row formations mix types by
+        // column and use the plain wave clock, or neighbours would drift through each other.
+        val m = if (w.rows > 1) t * Content.enemies[b.type].speed else t
         val sx = b.slotX
         val sy = b.slotY
         val px: Float
@@ -222,8 +229,8 @@ internal class Flock(private val sim: GameSim) {
                 py = sy + min(m * 4f, MAX_DESCENT)
             }
             Pattern.SWOOP -> {
-                px = sx + sin(m * 1.1f + sx * 0.01f) * 165f * sway
-                py = sy + 34f + sin(m * 0.9f + sx * 0.02f) * 36f + min(m * 4f, MAX_DESCENT)
+                px = sx + sin(m * 1.1f + sx * SWOOP_PHASE) * 165f * sway
+                py = sy + 34f + sin(m * 0.9f + sx * 0.02f) * 25f + min(m * 4f, MAX_DESCENT)
             }
             Pattern.VEE -> {
                 px = sx + sin(t * 0.8f) * 60f
@@ -235,7 +242,7 @@ internal class Flock(private val sim: GameSim) {
                 py = RING_Y + sin(a) * b.param * 0.55f
             }
             Pattern.ORBIT -> {
-                val a = t * 0.95f + sx * 0.013f + sy * 0.03f
+                val a = t * 0.95f + sx * ORBIT_PHASE_X + sy * ORBIT_PHASE_Y
                 px = sx + cos(a) * 95f * sway
                 py = sy + 56f + sin(a) * 46f
             }
@@ -272,6 +279,12 @@ internal class Flock(private val sim: GameSim) {
         val wobble = if (b.isDebris) 20f else 30f
         val oldX = b.x
         b.y += b.vy * dt
+        if (b.isDebris && b.offX != 0f) {
+            // Blown sideways; wraps so the belt stays as dense as it was laid out.
+            b.slotX += b.offX * dt
+            if (b.slotX > sim.stageW + 40f) b.slotX -= sim.stageW + 80f
+            else if (b.slotX < -40f) b.slotX += sim.stageW + 80f
+        }
         b.x = b.slotX + sin(sim.waveT * 0.9f + b.phase) * wobble
         b.vx = (b.x - oldX) / dt
         return b.y > STAGE_H + 45f
@@ -394,9 +407,16 @@ internal class Flock(private val sim: GameSim) {
         private const val TOP_Y = 98f
         private const val RING_Y = 192f
         private const val SWAY_REFERENCE = 165f
+
+        // Phase gradients across a formation. Each stays below 1 / amplitude, so slots bunch and
+        // stretch as the wave rolls through but two birds never swap places or overlap.
+        private const val SWOOP_PHASE = 0.0052f
+        private const val ORBIT_PHASE_X = 0.009f
+        private const val ORBIT_PHASE_Y = 0.016f
         private const val MAX_DESCENT = 110f
         private const val ENTRY_S = 1.5f
         private const val DIVE_SPEED = 250f
+        private const val BELT_WIND = 46f
         private const val TWO_PI = (2 * PI).toFloat()
     }
 }

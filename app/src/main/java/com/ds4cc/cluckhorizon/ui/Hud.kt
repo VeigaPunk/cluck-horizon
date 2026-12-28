@@ -1,8 +1,10 @@
 package com.ds4cc.cluckhorizon.ui
 
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Shader
 import com.ds4cc.cluckhorizon.render.Ink
 import com.ds4cc.cluckhorizon.render.SectorLook
 import com.ds4cc.cluckhorizon.render.Type
@@ -24,6 +26,12 @@ class Hud(private val kit: Kit) {
     private val sprites = kit.sprites
     private val cx = vp.centreX
     private val path = Path()
+
+    /** Darkens the sky behind the top row so the readouts stay legible with birds flying through. */
+    private val scrimBottom = vp.safeTop + 104f
+    private val scrim = Paint().apply {
+        shader = LinearGradient(0f, vp.top, 0f, scrimBottom, 0x9902090B.toInt(), 0x0002090B, Shader.TileMode.CLAMP)
+    }
 
     private var sectorLine = ""
     private var bannerTop = ""
@@ -89,11 +97,12 @@ class Hud(private val kit: Kit) {
     }
 
     fun draw(c: Canvas, sim: GameSim, best: Int, controls: Controls, t: Float) {
+        c.drawRect(vp.left, vp.top, vp.right, scrimBottom, scrim)
         drawScore(c, sim, best)
         drawRoute(c, sim, t)
         drawWeapon(c, sim, controls)
         if (sim.mode == SimMode.PLAY) drawControls(c, sim, controls, t)
-        drawToast(c, sim)
+        drawToast(c)
         if (bannerT < bannerLength) drawBanner(c)
     }
 
@@ -215,11 +224,12 @@ class Hud(private val kit: Kit) {
         c.drawCircle(b.x, b.y, if (b.held) b.r * 0.95f else b.r, kit.line)
     }
 
-    private fun drawToast(c: Canvas, sim: GameSim) {
+    /** Pickup news sits under the route readout, clear of the eggs around the ship. */
+    private fun drawToast(c: Canvas) {
         if (toastT > TOAST_S) return
         val a = min(1f, (TOAST_S - toastT) * 3f)
-        val x = sim.ship.x.coerceIn(150f, vp.stageW - 150f)
-        type.text(c, toast, x, sim.ship.y - 50f - toastT * 16f, 20f, toastColor.withAlpha(a), Paint.Align.CENTER, outline = Ink.NIGHT.withAlpha(a), spacing = 0.04f)
+        val pop = 1f + max(0f, 0.18f - toastT) * 1.6f
+        type.text(c, toast, cx, vp.safeTop + 90f, 21f * pop, toastColor.withAlpha(a), Paint.Align.CENTER, outline = Ink.NIGHT.withAlpha(a), spacing = 0.04f)
     }
 
     private fun drawBanner(c: Canvas) {
@@ -241,6 +251,6 @@ class Hud(private val kit: Kit) {
     }
 
     private companion object {
-        const val TOAST_S = 1.5f
+        const val TOAST_S = 1.7f
     }
 }

@@ -8,6 +8,7 @@ import com.ds4cc.cluckhorizon.sim.BirdState
 import com.ds4cc.cluckhorizon.sim.Boss
 import com.ds4cc.cluckhorizon.sim.BossState
 import com.ds4cc.cluckhorizon.sim.GameSim
+import com.ds4cc.cluckhorizon.sim.Pattern
 import com.ds4cc.cluckhorizon.sim.PickupKind
 import com.ds4cc.cluckhorizon.sim.SimMode
 import com.ds4cc.cluckhorizon.sim.Special
@@ -27,40 +28,52 @@ class FieldRenderer(private val sprites: Sprites) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val chevron = Path()
 
-    fun draw(c: Canvas, sim: GameSim, t: Float) {
+    /**
+     * @param lead seconds of real time not yet simulated (less than one step). Everything that moves
+     *   in a straight line is drawn that far ahead, which keeps motion even on displays whose refresh
+     *   rate does not divide the 120 Hz simulation, such as 90 Hz panels.
+     */
+    fun draw(c: Canvas, sim: GameSim, t: Float, lead: Float = 0f) {
         if (sim.mode == SimMode.CLEAR || sim.mode == SimMode.WIN) return
         if (sim.boss.active) drawWarnings(c, sim, t)
-        drawPickups(c, sim, t)
-        drawBirds(c, sim, t)
+        drawPickups(c, sim, t, lead)
+        drawBirds(c, sim, t, lead)
         if (sim.boss.active) drawBoss(c, sim, t)
-        drawShots(c, sim, t)
-        if (sim.ship.alive) {
+        drawShots(c, sim, t, lead)
+        val ship = sim.ship
+        if (ship.alive) {
             // With the commander gone, the courier punches the engines and leaves the sector.
             val dash = if (sim.mode == SimMode.OUTRO) maxOf(0f, sim.outroT - 1.2f) else 0f
-            drawShip(c, sim.ship.x, sim.ship.y - dash * dash * 900f, sim.ship.vx, t, sim.ship.protect)
+            drawShip(c, ship.x + ship.vx * lead, ship.y + ship.vy * lead - dash * dash * 900f, ship.vx, t, ship.protect)
         }
         // Eggs go last: nothing may ever hide one.
         for (i in 0 until sim.eggs.count) {
             val e = sim.eggs[i]
-            sprites.drawTurned(c, if (e.hot) sprites.hotEgg else sprites.egg, e.x, e.y, sin(e.spin) * 16f, EGG_SIZE)
+            val s = if (e.hot) sprites.hotEgg else sprites.egg
+            sprites.drawTurned(c, s, e.x + e.vx * lead, e.y + e.vy * lead, sin(e.spin) * 16f, EGG_SIZE)
         }
     }
 
-    private fun drawBirds(c: Canvas, sim: GameSim, t: Float) {
+    private fun drawBirds(c: Canvas, sim: GameSim, t: Float, lead: Float) {
+        val pattern = sim.currentWave?.pattern
+        val streaming = pattern == Pattern.COLUMNS || pattern == Pattern.BELT
         for (i in 0 until sim.birds.count) {
             val b = sim.birds[i]
             if (b.y < -40f || b.x < -60f || b.x > sim.stageW + 60f) continue
             val flash = b.flash > 0f
+            // Only divers and streams have a meaningful vertical speed; formations follow a curve.
+            val falling = b.state == BirdState.DIVE || (streaming && b.state == BirdState.FORMATION && !b.minion)
+            val by = if (falling) b.y + b.vy * lead else b.y
             if (b.type == Bird.DEBRIS) {
                 val spin = (t * (18f + b.phase * 7f) + b.phase * 57f) * if (b.param == 1f) -1f else 1f
-                sprites.drawTurned(c, sprites.debris[b.param.toInt()], b.x, b.y, spin, flash = flash)
+                sprites.drawTurned(c, sprites.debris[b.param.toInt()], b.x, by, spin, flash = flash)
                 continue
             }
             val rate = when { b.state == BirdState.WINDUP -> 26f; b.state == BirdState.DIVE -> 5f; else -> 10f }
             val wing = sin(t * rate + b.slotX * 0.09f + b.phase * 3f)
             val frame = ((wing + 1f) * 0.5f * (Sprites.FLAPS - 1)).roundToInt()
             var tilt = (b.vx * 0.06f).coerceIn(-14f, 14f)
-            var x = b.x
+            var x = b.x + b.vx.coerceIn(-MAX_LEAD_SPEED, MAX_LEAD_SPEED) * lead
             if (b.state == BirdState.WINDUP) {
                 x += sin(t * 70f) * 2.4f
                 line.color = Ink.RED.withAlpha(0.75f)
@@ -69,7 +82,7 @@ class FieldRenderer(private val sprites: Sprites) {
             } else if (b.state == BirdState.DIVE) {
                 tilt = (-b.vx * 0.12f).coerceIn(-30f, 30f)
             }
-            sprites.drawTurned(c, sprites.birds[b.type][frame], x, b.y, tilt, flash = flash)
+            sprites.drawTurned(c, sprites.birds[b.type][frame], x, by, tilt, flash = flash)
         }
     }
 
@@ -120,25 +133,29 @@ class FieldRenderer(private val sprites: Sprites) {
         c.drawCircle(b.x, b.y, 96f, line)
     }
 
-    private fun drawPickups(c: Canvas, sim: GameSim, t: Float) {
+    private fun drawPickups(c: Canvas, sim: GameSim, t: Float, lead: Float) {
         for (i in 0 until sim.pickups.count) {
             val p = sim.pickups[i]
             val s = if (p.kind == PickupKind.CRATE) sprites.crate else sprites.rations
-            sprites.drawTurned(c, s, p.x, p.y, sin(p.t * 3f) * 9f, 1f + sin(t * 6f) * 0.06f)
+            sprites.drawTurned(c, s, p.x, p.y + Tuning.PICKUP_SPEED * lead, sin(p.t * 3f) * 9f, 1f + sin(t * 6f) * 0.06f)
         }
     }
 
-    private fun drawShots(c: Canvas, sim: GameSim, t: Float) {
+    private fun drawShots(c: Canvas, sim: GameSim, t: Float, lead: Float) {
         for (i in 0 until sim.bullets.count) {
             val b = sim.bullets[i]
             val s = sprites.bullets[b.tier]
-            if (b.vx == 0f) sprites.draw(c, s, b.x, b.y) else sprites.drawTurned(c, s, b.x, b.y, b.vx * 0.1f)
+            val x = b.x + b.vx * lead
+            val y = b.y + b.vy * lead
+            if (b.vx == 0f) sprites.draw(c, s, x, y) else sprites.drawTurned(c, s, x, y, b.vx * 0.1f)
         }
         for (i in 0 until sim.missiles.count) {
             val m = sim.missiles[i]
             val lean = m.vx * 0.1f
-            sprites.drawTurned(c, sprites.flames[1], m.x, m.y + 11f, lean, 0.8f, stretchY = 0.9f + 0.3f * sin(t * 60f))
-            sprites.drawTurned(c, sprites.missile, m.x, m.y, lean)
+            val x = m.x + m.vx * lead
+            val y = m.y - Tuning.MISSILE_SPEED * lead
+            sprites.drawTurned(c, sprites.flames[1], x, y + 11f, lean, 0.8f, stretchY = 0.9f + 0.3f * sin(t * 60f))
+            sprites.drawTurned(c, sprites.missile, x, y, lean)
         }
     }
 
@@ -168,5 +185,8 @@ class FieldRenderer(private val sprites: Sprites) {
     private companion object {
         /** Drawn a little larger than they hit, so near misses feel earned. */
         const val EGG_SIZE = 1.2f
+
+        /** Birds re-entering a formation report huge one-step speeds; never lead by those. */
+        const val MAX_LEAD_SPEED = 700f
     }
 }
