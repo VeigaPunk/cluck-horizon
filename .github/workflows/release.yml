@@ -1,0 +1,42 @@
+name: Publish release
+
+# This branch holds the signed APK built from main. Every push here creates or
+# updates the GitHub release described by release.json.
+on:
+  push:
+    branches: [dist]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch the dist branch
+        run: git clone --depth 1 --branch dist "https://github.com/${GITHUB_REPOSITORY}.git" .
+      - name: Verify checksums
+        run: sha256sum -c SHA256SUMS
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(jq -er .version release.json)
+          target=$(jq -er .target release.json)
+          title=$(jq -er .title release.json)
+          draft=$(jq -r '.draft // false' release.json)
+          tag="v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" *.apk SHA256SUMS --clobber
+            gh release edit "$tag" --title "$title" --notes-file NOTES.md --target "$target" --draft="$draft" --latest
+          elif [ "$draft" = "true" ]; then
+            gh release create "$tag" *.apk SHA256SUMS --title "$title" --notes-file NOTES.md --target "$target" --draft
+          else
+            gh release create "$tag" *.apk SHA256SUMS --title "$title" --notes-file NOTES.md --target "$target" --latest
+          fi
+          gh release view "$tag" --json url,isDraft,assets --jq '{url, isDraft, assets: [.assets[].name]}'
