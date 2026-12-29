@@ -1,0 +1,9 @@
+{
+  "tag": "v1.0.0",
+  "title": "Cluck Horizon 1.0.0",
+  "file": "cluck-horizon-1.0.0.ipa",
+  "run": 52390860886,
+  "artifact": "cluck-horizon-ipa",
+  "sha256": "366e32a0090229ea7fa559859164fa5aab1e638c5b08cffe5559b3aa8ecb2126",
+  "notes": "## iPhone\n\n`cluck-horizon-1.0.0.ipa` is the iPhone and iPad version, for iOS 16.0 or later. Install it with SideStore, AltStore or Sideloadly, which sign it with your own Apple ID; with a free Apple ID it has to be refreshed every 7 days. It was tested on the iPhone simulator, not yet on a real iPhone.\n\nSHA-256: `366e32a0090229ea7fa559859164fa5aab1e638c5b08cffe5559b3aa8ecb2126`\n"
+}
