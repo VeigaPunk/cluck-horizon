@@ -15,7 +15,7 @@ import web.play
 private class CluckHorizon : WebGame {
     private val game = Game(Context(), density, AudioEngine())
     private var last = 0L
-    private var awake = false
+    private var awake: Boolean? = null
 
     override fun resize(width: Int, height: Int, left: Int, top: Int, right: Int, bottom: Int) = game.resize(width, height, left, top, right, bottom)
 

@@ -25,6 +25,9 @@ abstract class Widget(val r: RectF) {
     open fun nudge(direction: Int) = false
 
     protected fun focusRing(c: Canvas, kit: Kit, path: Path) {
+        kit.line.color = Kit.INK
+        kit.line.strokeWidth = 8f
+        c.drawPath(path, kit.line)
         kit.line.color = Ink.YELLOW
         kit.line.strokeWidth = 4f
         c.drawPath(path, kit.line)
@@ -123,7 +126,7 @@ class Choice(
                 kit.line.strokeWidth = 1.6f
                 c.drawPath(faces[i], kit.line)
             }
-            kit.type.text(c, options[i], cells[i].centerX(), r.centerY() + 6.5f, 18f, if (on) Ink.WHITE else Kit.INK_SOFT,
+            kit.type.text(c, options[i], cells[i].centerX(), r.centerY() + 6.5f, 18f, if (on) Ink.WHITE else Kit.INK,
                 Paint.Align.CENTER, maxWidth = cellW - 16f)
         }
         if (focused) focusRing(c, kit, outline)
@@ -190,7 +193,9 @@ class Slider(
     override fun dragTo(x: Float) = set(((x - x0) / (x1 - x0) * STEPS).roundToInt())
 
     override fun nudge(direction: Int): Boolean {
-        set(value + direction)
+        val next = (value + direction).coerceIn(0, STEPS)
+        if (next == value) return false
+        set(next)
         return true
     }
 

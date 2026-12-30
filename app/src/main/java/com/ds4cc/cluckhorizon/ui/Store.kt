@@ -79,9 +79,9 @@ class Store(context: Context) {
         edit { putInt(UNLOCKED, next) }
     }
 
-    fun saveCheckpoint(c: Checkpoint?) {
+    fun saveCheckpoint(c: Checkpoint?, updateSectorStart: Boolean = true) {
         checkpoint = c
-        if (c == null || c.wave == 0) sectorStart = c
+        if (updateSectorStart && (c == null || c.wave == 0)) sectorStart = c
         edit {
             putString(CHECKPOINT, c?.encode())
             putString(SECTOR_START, sectorStart?.encode())
