@@ -124,7 +124,7 @@ class GameSim(stageWidth: Float, seed: Long) {
     }
 
     /** Restarts from a saved encounter. Invalid checkpoints must be filtered out by the caller. */
-    fun resume(from: Checkpoint) {
+    fun resume(from: Checkpoint, sectorStart: Checkpoint? = null) {
         require(from.isValid(Content.sectors.lastIndex)) { "invalid checkpoint" }
         beginRun(from.sector)
         score = from.score
@@ -136,6 +136,14 @@ class GameSim(stageWidth: Float, seed: Long) {
         totals.deaths = from.deaths
         totals.shots = from.shots
         totals.hits = from.hits
+        if (from.wave > 0 && sectorStart != null && sectorStart.sector == from.sector) {
+            sectorStats.seconds = (from.seconds - sectorStart.seconds).coerceAtLeast(0).toFloat()
+            sectorStats.shots = (from.shots - sectorStart.shots).coerceAtLeast(0)
+            sectorStats.hits = (from.hits - sectorStart.hits).coerceAtLeast(0)
+            sectorStats.downed = (from.downed - sectorStart.downed).coerceAtLeast(0)
+            sectorStats.deaths = (from.deaths - sectorStart.deaths).coerceAtLeast(0)
+            sectorStats.score = (from.score - sectorStart.score).coerceAtLeast(0)
+        }
         nextLifeScore = (from.score / Tuning.EXTRA_LIFE_EVERY + 1) * Tuning.EXTRA_LIFE_EVERY
         if (from.wave > 0) killsInSector = 2
         beginEncounter(from.wave, Tuning.SECTOR_INTRO_S)
@@ -631,6 +639,8 @@ class GameSim(stageWidth: Float, seed: Long) {
         // Sector repair.
         lives = min(Tuning.LIVES_CAP, max(1, lives) + 1)
         missileCount = min(Tuning.MISSILES_CAP, missileCount + 1)
+        // Leaving during the outro already continues with the next sector.
+        checkpoint = if (sector == Content.sectors.lastIndex) null else snapshot(sector + 1, 0)
         outroT = 0f
         mode = SimMode.OUTRO
     }

@@ -6,6 +6,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 class RulesTest {
     private fun GameSim.run(seconds: Float, each: (GameSim) -> Unit = {}) {
@@ -50,6 +51,94 @@ class RulesTest {
         sim.run(4f)
         assertTrue(sim.boss.active)
         assertEquals("CONVOY QUEEN", sim.encounterName)
+    }
+
+    @Test
+    fun chargeComesStraightDownTheDrawnLane() {
+        val sim = GameSim(960f, 12)
+        sim.resume(Checkpoint(2, Content.sectors[2].waves.size, 0, 5, 0, 0))
+        val bot = Autopilot(sim)
+        var guard = 0
+        while (!(sim.boss.active && sim.boss.state == BossState.FIGHT && sim.boss.specialIndex == 0) && guard++ < 6000) {
+            sim.ship.protect = 5f
+            bot.drive(Tuning.DT)
+            sim.step()
+            sim.events.clear()
+        }
+        assertEquals(BossState.FIGHT, sim.boss.state)
+        assertEquals(0, sim.boss.specialIndex)
+        // Put the ship on the far side of the boss just before it telegraphs its first special.
+        sim.boss.x = 820f
+        sim.ship.x = 100f
+        sim.boss.specialT = Tuning.DT * 0.5f
+        sim.step()
+        assertEquals(BossState.WARN, sim.boss.state)
+        assertEquals(Special.CHARGE, sim.boss.pending)
+        // The lane is drawn where the ship was, and the boss lines up with it while it warns.
+        assertEquals(100f, sim.boss.laneX, 0.01f)
+        assertTrue(abs(sim.boss.laneX - sim.boss.x) > 500f)
+        while (sim.boss.state == BossState.WARN) {
+            sim.ship.protect = 5f
+            sim.step()
+            sim.events.clear()
+        }
+        assertEquals(BossState.CHARGE, sim.boss.state)
+        while (sim.boss.state == BossState.CHARGE) {
+            assertEquals(sim.boss.laneX, sim.boss.x, 0.5f)
+            sim.ship.protect = 5f
+            sim.step()
+            sim.events.clear()
+        }
+    }
+
+    @Test
+    fun resumeSeedsSectorStatsFromSectorStart() {
+        val start = Checkpoint(1, 0, 2000, 3, 2, 1, 40, 10, 0, 100, 20)
+        val saved = Checkpoint(1, 3, 12500, 4, 3, 2, 95, 40, 2, 350, 80)
+        val sim = GameSim(1200f, 9)
+        sim.resume(saved, start)
+        assertEquals(10500, sim.sectorStats.score)
+        assertEquals(55f, sim.sectorStats.seconds, 0.001f)
+        assertEquals(30, sim.sectorStats.downed)
+        assertEquals(2, sim.sectorStats.deaths)
+        assertEquals(250, sim.sectorStats.shots)
+        assertEquals(60, sim.sectorStats.hits)
+        assertEquals(saved.seconds.toFloat(), sim.totals.seconds, 0.001f)
+
+        val freshWave = GameSim(1200f, 9)
+        freshWave.resume(saved.copy(wave = 0), start)
+        assertEquals(0, freshWave.sectorStats.score)
+
+        val otherSector = GameSim(1200f, 9)
+        otherSector.resume(saved, start.copy(sector = 2))
+        assertEquals(0, otherSector.sectorStats.score)
+
+        // Callers without a sector start (and published saves) still resume cleanly.
+        otherSector.resume(saved)
+        assertEquals(saved.score, otherSector.score)
+        assertEquals(0, otherSector.sectorStats.score)
+    }
+
+    @Test
+    fun commanderDefeatSavesNextSectorDuringOutro() {
+        val sim = GameSim(1200f, 5)
+        sim.resume(Checkpoint(0, 5, 2000, 5, 6, 3))
+        val bot = Autopilot(sim)
+        while (sim.mode == SimMode.PLAY) {
+            bot.drive(Tuning.DT)
+            sim.step()
+            sim.events.clear()
+        }
+        assertEquals(SimMode.OUTRO, sim.mode)
+        val next = sim.checkpoint
+        assertNotNull(next)
+        assertEquals(1, next!!.sector)
+        assertEquals(0, next.wave)
+        assertEquals(sim.score, next.score)
+        assertEquals(sim.lives, next.lives)
+        sim.run(Tuning.OUTRO_S - 0.5f)
+        assertEquals(SimMode.OUTRO, sim.mode)
+        assertEquals(1, sim.checkpoint!!.sector)
     }
 
     @Test

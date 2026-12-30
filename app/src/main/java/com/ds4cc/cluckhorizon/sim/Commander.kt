@@ -59,7 +59,7 @@ internal class Commander(private val sim: GameSim) {
                 if (boss.specialT <= 0f && boss.streamLeft == 0) telegraph()
             }
             BossState.WARN -> {
-                if (boss.pending != Special.CHARGE) hover(dt)
+                if (boss.pending == Special.CHARGE) lineUp(dt) else hover(dt)
                 boss.warn -= dt
                 if (boss.warn <= 0f) {
                     boss.warn = 0f
@@ -83,6 +83,11 @@ internal class Commander(private val sim: GameSim) {
         val home = sim.stageW / 2f + sin(boss.driftPhase) * def.range * (sim.stageW / Tuning.MIN_STAGE_W)
         boss.x += (home - boss.x) * min(1f, 3f * dt)
         boss.y += (Boss.HOME_Y + sin(boss.t * 1.7f) * 7f - boss.y) * min(1f, 3f * dt)
+    }
+
+    /** Slides over the drawn lane while it warns, so the charge that follows comes straight down inside it. */
+    private fun lineUp(dt: Float) {
+        boss.x += (boss.laneX - boss.x) * min(1f, dt / max(dt, boss.warn))
     }
 
     private fun volley(dt: Float) {

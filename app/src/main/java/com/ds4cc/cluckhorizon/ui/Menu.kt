@@ -111,6 +111,10 @@ abstract class Menu(protected val host: Host, protected val kit: Kit) {
 
     private fun firstFocus() = widgets.indexOfFirst { it.enabled }
 
+    protected fun resetFocus() {
+        focus = -1
+    }
+
     private fun steer(a: PadInput.Action) {
         val from = widgets.getOrNull(focus)
         if (from == null) {

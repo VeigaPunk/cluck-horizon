@@ -78,6 +78,7 @@ class Game(
 
     init {
         applyToDevices(store.settings)
+        chooseMusic()
     }
 
     // ---- window ----
@@ -172,13 +173,13 @@ class Game(
 
     override fun continueFlight() {
         val saved = store.checkpoint
-        if (saved == null) startSector(0) else launch { it.resume(saved) }
+        if (saved == null) startSector(0) else launch { it.resume(saved, store.sectorStart) }
     }
 
     override fun retryFromCheckpoint() {
         val saved = store.checkpoint ?: return startSector(sim?.sector ?: 0)
         // A retry always gets a full set of couriers; the score rolls back to the checkpoint.
-        launch { it.resume(saved.copy(lives = max(saved.lives, Tuning.LIVES_START))) }
+        launch { it.resume(saved.copy(lives = max(saved.lives, Tuning.LIVES_START)), store.sectorStart) }
     }
 
     override fun restartSector() {
@@ -362,7 +363,7 @@ class Game(
         c.translate(dx, dy)
         // Draw the sliver of time the fixed-step simulation has not consumed yet.
         val lead = if (screen == Screen.PLAY && !s.paused) accumulator.coerceIn(0f, Tuning.DT) else 0f
-        field.draw(c, s, flightT, lead)
+        field.draw(c, s, flightT, lead, store.settings.reducedMotion)
         fx.draw(c, kit.sprites)
         fx.drawPopups(c, kit.type)
         c.restore()
@@ -371,7 +372,7 @@ class Game(
             kit.fill.color = Ink.CREAM.withAlpha(fx.flash * 0.5f)
             c.drawRect(vp.left, vp.top, vp.right, vp.bottom, kit.fill)
         }
-        if (screen == Screen.PLAY || screen == Screen.PAUSE) hud.draw(c, s, store.best, controls, flightT)
+        if (screen == Screen.PLAY || screen == Screen.PAUSE) hud.draw(c, s, store.best, controls, flightT, store.settings.reducedMotion)
     }
 
     // ---- sim events ----
@@ -431,6 +432,8 @@ class Game(
                 slow(0.7f, 0.35f)
                 hud.toast("COMMANDER DOWN · SHIP REPAIRED", Ink.GOLD)
                 audio?.playMusic(null)
+                store.unlock(s.sector + 1)
+                store.saveCheckpoint(s.checkpoint, updateSectorStart = false)
             }
             else -> Unit
         }

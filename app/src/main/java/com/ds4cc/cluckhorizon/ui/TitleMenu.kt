@@ -88,7 +88,23 @@ class TitleMenu(host: Host, kit: Kit, private val field: FieldRenderer) : Menu(h
 
 /** Sector select: eight parcel labels. */
 class SectorMenu(host: Host, kit: Kit) : Menu(host, kit) {
+    private var pending: Int? = null
+    private var confirmSheet: Kit.Sheet? = null
+
     init {
+        showSectors()
+    }
+
+    private fun clearWidgets() {
+        widgets.forEach { (it as? SectorCard)?.recycle() }
+        widgets.clear()
+        resetFocus()
+    }
+
+    private fun showSectors() {
+        clearWidgets()
+        pending = null
+        confirmSheet = null
         val h = kit.buttonH
         val header = vp.safeTop + h + 26f
         val left = vp.safeLeft + 18f
@@ -100,20 +116,60 @@ class SectorMenu(host: Host, kit: Kit) : Menu(host, kit) {
         for (i in Content.sectors.indices) {
             val x = left + (i % 4) * (w + gap)
             val y = top + (i / 4) * (cardH + gap)
-            widgets += SectorCard(RectF(x, y, x + w, y + cardH), i, i <= host.store.unlocked, host.store.sectorBest(i), kit) { host.startSector(i) }
+            widgets += SectorCard(RectF(x, y, x + w, y + cardH), i, i <= host.store.unlocked, host.store.sectorBest(i), kit) { choose(i) }
         }
         widgets += Button(RectF(left, vp.safeTop + 12f, left + 130f, vp.safeTop + 12f + h), "BACK", Tone.DARK, 20f) { back() }
     }
 
+    private fun choose(i: Int) {
+        if (host.store.checkpoint == null) host.startSector(i) else showConfirm(i)
+    }
+
+    private fun showConfirm(i: Int) {
+        clearWidgets()
+        pending = i
+        val w = min(620f, vp.safeRight - vp.safeLeft - 32f)
+        val cx = (vp.safeLeft + vp.safeRight) / 2f
+        val cy = (vp.safeTop + vp.safeBottom) / 2f
+        val r = RectF(cx - w / 2f, cy - 135f, cx + w / 2f, cy + 135f)
+        val sheet = Kit.Sheet(r, 38f)
+        confirmSheet = sheet
+        val h = kit.buttonH
+        val gap = 14f
+        val bw = (r.width() - 52f - gap) / 2f
+        val y = r.bottom - h - 22f
+        widgets += Button(RectF(r.left + 26f, y, r.left + 26f + bw, y + h), "CANCEL", Tone.PAPER, 21f) { showSectors() }
+        widgets += Button(RectF(r.left + 26f + bw + gap, y, r.right - 26f, y + h), "START SECTOR ${i + 1}", Tone.DANGER, 20f) {
+            host.startSector(i)
+        }
+    }
+
     override fun paint(c: Canvas, backdrop: Backdrop) {
-        kit.dim(c, 0.35f)
+        kit.dim(c, if (pending == null) 0.35f else 0.6f)
+        val sheet = confirmSheet
+        val sector = pending
+        if (sheet != null && sector != null) {
+            kit.paper(c, sheet)
+            val r = sheet.r
+            kit.type.text(c, "REPLACE CONTINUE?", r.left + 26f, sheet.headerBaseline, 22f, Ink.WHITE, spacing = 0.05f)
+            kit.type.text(c, "Starting sector ${sector + 1} replaces CONTINUE.", r.left + 28f, r.top + 86f, 22f, Kit.INK, maxWidth = r.width() - 56f)
+            val saved = host.store.checkpoint
+            if (saved != null) {
+                val waves = Content.sectors[saved.sector].waves.size
+                val where = "sector ${saved.sector + 1}, " + if (saved.wave >= waves) "commander" else "wave ${saved.wave + 1}"
+                kit.type.text(c, "Your saved point is $where.", r.left + 28f, r.top + 118f, 19f, Kit.INK_SOFT, maxWidth = r.width() - 56f)
+            }
+            return
+        }
         val cx = (vp.safeLeft + vp.safeRight) / 2f
         val y = vp.safeTop + 12f + kit.buttonH / 2f
         kit.type.text(c, "CHOOSE A ROUTE", cx, y + 3f, 30f, Ink.CREAM, Paint.Align.CENTER, com.ds4cc.cluckhorizon.render.Type.Face.DISPLAY, Ink.NIGHT)
         kit.type.text(c, "Clear a commander to open the next sector.", cx, y + 25f, 16f, Ink.TEAL_LIGHT, Paint.Align.CENTER, outline = Ink.NIGHT)
     }
 
-    override fun back() = host.go(Screen.TITLE)
+    override fun back() {
+        if (pending != null) showSectors() else host.go(Screen.TITLE)
+    }
 
     fun recycle() = widgets.forEach { (it as? SectorCard)?.recycle() }
 }

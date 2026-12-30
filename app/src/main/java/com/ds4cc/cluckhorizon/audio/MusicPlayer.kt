@@ -73,22 +73,24 @@ internal class MusicPlayer(private val attributes: AudioAttributes) {
     }
 
     private fun loop() {
-        Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
-        val track = openTrack()
-        val synth = MusicSynth()
-        val buffer = ShortArray(FRAMES * 2)
-        var current: Song? = null
-        var fade = 0f
-        var level = 0f
-        var playing = false
+        var track: AudioTrack? = null
         try {
+            Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
+            val audio = openTrack()
+            track = audio
+            val synth = MusicSynth()
+            val buffer = ShortArray(FRAMES * 2)
+            var current: Song? = null
+            var fade = 0f
+            var level = 0f
+            var playing = false
             while (true) {
                 val target = synchronized(lock) {
                     // Nothing to do: paused, muted, or no song.
                     while (!closed && (!running || (wanted == null && fade <= 0f) || volume <= 0f)) {
                         if (playing) {
-                            track.pause()
-                            track.flush()
+                            audio.pause()
+                            audio.flush()
                             playing = false
                         }
                         fade = 0f
@@ -109,13 +111,13 @@ internal class MusicPlayer(private val attributes: AudioAttributes) {
                 ramp(buffer, level, next)
                 level = next
                 if (!playing) {
-                    track.play()
+                    audio.play()
                     playing = true
                 }
-                if (track.write(buffer, 0, buffer.size) < 0) return
+                if (audio.write(buffer, 0, buffer.size) < 0) return
             }
         } finally {
-            quietly("track release") { track.release() }
+            track?.let { quietly("track release") { it.release() } }
             synchronized(lock) { thread = null }
         }
     }

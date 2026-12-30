@@ -96,14 +96,14 @@ class Hud(private val kit: Kit) {
         }
     }
 
-    fun draw(c: Canvas, sim: GameSim, best: Int, controls: Controls, t: Float) {
+    fun draw(c: Canvas, sim: GameSim, best: Int, controls: Controls, t: Float, reducedMotion: Boolean = false) {
         c.drawRect(vp.left, vp.top, vp.right, scrimBottom, scrim)
         drawScore(c, sim, best)
-        drawRoute(c, sim, t)
+        drawRoute(c, sim, t, reducedMotion)
         drawWeapon(c, sim, controls)
         if (sim.mode == SimMode.PLAY) drawControls(c, sim, controls, t)
         drawToast(c)
-        if (bannerT < bannerLength) drawBanner(c)
+        if (bannerT < bannerLength) drawBanner(c, reducedMotion)
     }
 
     private fun drawScore(c: Canvas, sim: GameSim, best: Int) {
@@ -123,10 +123,10 @@ class Hud(private val kit: Kit) {
         type.number(c, sim.missileCount, lx + 9f, y + 80f, 17f, Ink.CREAM, outline = Ink.NIGHT, face = Type.Face.LABEL)
     }
 
-    private fun drawRoute(c: Canvas, sim: GameSim, t: Float) {
+    private fun drawRoute(c: Canvas, sim: GameSim, t: Float, reducedMotion: Boolean = false) {
         val y = vp.safeTop
         if (sim.boss.active) {
-            drawBossBar(c, sim, y, t)
+            drawBossBar(c, sim, y, t, reducedMotion)
             return
         }
         type.text(c, sectorLine, cx, y + 24f, 19f, accent, Paint.Align.CENTER, outline = Ink.NIGHT, spacing = 0.05f)
@@ -152,7 +152,7 @@ class Hud(private val kit: Kit) {
         type.text(c, sim.encounterName, cx, y + 60f, 16f, Ink.CREAM, Paint.Align.CENTER, outline = Ink.NIGHT)
     }
 
-    private fun drawBossBar(c: Canvas, sim: GameSim, y: Float, t: Float) {
+    private fun drawBossBar(c: Canvas, sim: GameSim, y: Float, t: Float, reducedMotion: Boolean = false) {
         val b = sim.boss
         val w = 380f
         val l = cx - w / 2f
@@ -167,7 +167,7 @@ class Hud(private val kit: Kit) {
         if (hp > 0f) c.drawRoundRect(l, y + 33f, l + w * hp, y + 42f, 3f, 3f, kit.fill)
         kit.fill.color = 0xCC02090B.toInt()
         c.drawRect(cx - 1f, y + 33f, cx + 1f, y + 42f, kit.fill)
-        if (warning && sin(t * 30f) > -0.4f) {
+        if (warning && (reducedMotion || sin(t * 30f) > -0.4f)) {
             type.text(c, attackNames[b.pending.ordinal], cx, y + 63f, 17f, Ink.YELLOW, Paint.Align.CENTER, outline = 0xFF5C1200.toInt(), spacing = 0.05f)
         }
     }
@@ -232,11 +232,11 @@ class Hud(private val kit: Kit) {
         type.text(c, toast, cx, vp.safeTop + 90f, 21f * pop, toastColor.withAlpha(a), Paint.Align.CENTER, outline = Ink.NIGHT.withAlpha(a), spacing = 0.04f)
     }
 
-    private fun drawBanner(c: Canvas) {
+    private fun drawBanner(c: Canvas, reducedMotion: Boolean = false) {
         val inT = (bannerT / 0.28f).coerceIn(0f, 1f)
         val out = ((bannerLength - bannerT) / 0.3f).coerceIn(0f, 1f)
         val a = min(inT, out)
-        val slide = (1f - inT) * (1f - inT) * 90f
+        val slide = if (reducedMotion) 0f else (1f - inT) * (1f - inT) * 90f
         val y = 262f
         val tall = if (bannerNote.isEmpty()) 38f else 56f
         kit.fill.color = 0xFF02090B.toInt().withAlpha(0.55f * a)

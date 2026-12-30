@@ -77,7 +77,8 @@ class SectorClearMenu(host: Host, kit: Kit, sim: GameSim, newSectorBest: Boolean
         rows += Row("ACCURACY", "${s.accuracyPercent}%")
         rows += Row("FLIGHT TIME", clock(s.seconds))
         rows += Row("BIRDS RETURNED", s.downed.toString())
-        rows += Row(if (newSectorBest) "TOTAL · SECTOR BEST" else "TOTAL", "%,d".format(sim.score), strong = true)
+        rows += Row(if (newSectorBest) "NEW SECTOR BEST" else "SECTOR BEST", "%,d".format(host.store.sectorBest(sim.sector)))
+        rows += Row("TOTAL", "%,d".format(sim.score), strong = true)
 
         val left = vp.safeLeft + 26f
         val right = vp.safeRight - 26f

@@ -33,9 +33,9 @@ class FieldRenderer(private val sprites: Sprites) {
      *   in a straight line is drawn that far ahead, which keeps motion even on displays whose refresh
      *   rate does not divide the 120 Hz simulation, such as 90 Hz panels.
      */
-    fun draw(c: Canvas, sim: GameSim, t: Float, lead: Float = 0f) {
+    fun draw(c: Canvas, sim: GameSim, t: Float, lead: Float = 0f, reducedMotion: Boolean = false) {
         if (sim.mode == SimMode.CLEAR || sim.mode == SimMode.WIN) return
-        if (sim.boss.active) drawWarnings(c, sim, t)
+        if (sim.boss.active) drawWarnings(c, sim, t, reducedMotion)
         drawPickups(c, sim, t, lead)
         drawBirds(c, sim, t, lead)
         if (sim.boss.active) drawBoss(c, sim, t)
@@ -98,12 +98,12 @@ class FieldRenderer(private val sprites: Sprites) {
         sprites.drawTurned(c, frames[frame], x, b.y, if (b.state == BossState.CHARGE) 0f else tilt, flash = b.flash > 0f, whitePaint = sprites.glint)
     }
 
-    private fun drawWarnings(c: Canvas, sim: GameSim, t: Float) {
+    private fun drawWarnings(c: Canvas, sim: GameSim, t: Float, reducedMotion: Boolean = false) {
         val b = sim.boss
         if (b.state != BossState.WARN) return
         val total = if (b.pending == Special.CHARGE) Tuning.CHARGE_TELEGRAPH_S else Tuning.TELEGRAPH_S
         val u = 1f - b.warn / total
-        val pulse = 0.55f + 0.45f * sin(t * 34f)
+        val pulse = if (reducedMotion) 0.55f else 0.55f + 0.45f * sin(t * 34f)
         if (b.pending == Special.CHARGE) {
             // The lane about to be flattened.
             fill.color = Ink.RED.withAlpha(0.12f + 0.12f * pulse)

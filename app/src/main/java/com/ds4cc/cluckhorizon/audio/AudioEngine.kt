@@ -55,17 +55,22 @@ class AudioEngine(context: Context) {
         val dir = File(app.cacheDir, "sfx-v$CACHE_VERSION").apply { mkdirs() }
         // UI tick first: it is the first thing anyone hears.
         for (sfx in Sfx.entries.sortedByDescending { it == Sfx.UI_TICK }) {
-            if (released) return
-            val file = File(dir, "${sfx.name.lowercase()}.wav")
-            if (!file.exists() || file.length() <= Wav.HEADER) {
-                val part = File(dir, "${sfx.name}.part")
-                part.writeBytes(Wav.encode(sfx.render(), Sfx.RATE))
-                if (!part.renameTo(file)) continue
-            }
-            val p = pool ?: return
-            // Playing an id that is still decoding is a harmless no-op, so no completion tracking.
-            soundIds.set(sfx.ordinal, p.load(file.path, 1))
+            quietly("sfx ${sfx.name}") { loadEffect(dir, sfx) }
         }
+    }
+
+    private fun loadEffect(dir: File, sfx: Sfx) {
+        if (released) return
+        val file = File(dir, "${sfx.name.lowercase()}.wav")
+        if (!file.exists() || file.length() <= Wav.HEADER) {
+            dir.mkdirs()
+            val part = File(dir, "${sfx.name}.part")
+            part.writeBytes(Wav.encode(sfx.render(), Sfx.RATE))
+            if (!part.renameTo(file)) return
+        }
+        val p = pool ?: return
+        // Playing an id that is still decoding is a harmless no-op, so no completion tracking.
+        soundIds.set(sfx.ordinal, p.load(file.path, 1))
     }
 
     fun setVolumes(musicVolume: Float, effectVolume: Float) {

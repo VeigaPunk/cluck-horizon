@@ -10,6 +10,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.View.MeasureSpec.EXACTLY
 import android.view.View.MeasureSpec.makeMeasureSpec
+import com.ds4cc.cluckhorizon.audio.AudioEngine
+import com.ds4cc.cluckhorizon.audio.Songs
 import com.ds4cc.cluckhorizon.ui.GameView
 import com.ds4cc.cluckhorizon.ui.Screen
 import com.ds4cc.cluckhorizon.ui.Store
@@ -180,6 +182,16 @@ class MainActivityTest {
         press(KeyEvent.KEYCODE_P)
         assertEquals(Screen.PLAY, game.screen)
         assertFalse("volume keys stay with the system", view.onKeyDown(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_UP)))
+        controller.pause().stop().destroy()
+    }
+
+    @Test
+    fun titleMusicIsRequestedAtStartup() {
+        open()
+        val audio = MainActivity::class.java.getDeclaredField("audio").apply { isAccessible = true }.get(controller.get())
+        val music = AudioEngine::class.java.getDeclaredField("music").apply { isAccessible = true }.get(audio)
+        val wanted = music.javaClass.getDeclaredField("wanted").apply { isAccessible = true }.get(music)
+        assertEquals(Songs.title, wanted)
         controller.pause().stop().destroy()
     }
 
