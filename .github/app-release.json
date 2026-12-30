@@ -1,0 +1,21 @@
+{
+  "tag": "v1.0.1",
+  "title": "Cluck Horizon 1.0.1",
+  "notes": "Installs over 1.0.0 and keeps your data.\n\n## What is new\n\n- Before a charge the boss marks the lane where your ship is and comes down exactly there, so leaving the red band always avoids it.\n- Beating a commander saves the next sector right away, even if you close the game during the outro.\n- Choosing a sector while a saved run exists asks first, so a tap no longer throws the run away.\n- A run continued from a checkpoint keeps the score, accuracy, flight time and birds it already had in that sector.\n- The sector receipt shows the sector's best next to your run total, and says NEW SECTOR BEST when you set one.\n- **Less motion** also calms the warnings and the wave banners.\n- Unselected options in Settings are easier to read, and the focus ring shows on light paper too. Arrow keys and the D-pad no longer get stuck on the volume sliders.\n- Music starts on the title screen and comes back if the phone's audio fails for a moment.\n\n## iPhone\n\n- The screen can turn off again after iOS has restarted the game.\n\n`cluck-horizon-1.0.1.ipa` is the iPhone and iPad version, for iOS 16.0 or later. Install it with SideStore, AltStore or Sideloadly, which sign it with your own Apple ID; with a free Apple ID it has to be refreshed every 7 days. It was tested on the iPhone simulator, not yet on a real iPhone.\n\nSHA-256:\n- `cluck-horizon-1.0.1.apk`: `1a5f76c67b2523f6cc3900bd1a86c7d1665a26220715999848ae38d78c6047f7`\n- `cluck-horizon-1.0.1.ipa`: `f9ae65c5e314ebf5bc68c0b0c7ca18441246b31b6c632979e812ab96eca82c6f`\n",
+  "files": [
+    {
+      "name": "cluck-horizon-1.0.1.apk",
+      "branch": "downloads",
+      "path": "cluck-horizon.apk",
+      "sha256": "1a5f76c67b2523f6cc3900bd1a86c7d1665a26220715999848ae38d78c6047f7"
+    }
+  ],
+  "ipas": [
+    {
+      "run": 52821034106,
+      "artifact": "cluck-horizon-ipa",
+      "name": "cluck-horizon-1.0.1.ipa",
+      "sha256": "f9ae65c5e314ebf5bc68c0b0c7ca18441246b31b6c632979e812ab96eca82c6f"
+    }
+  ]
+}
